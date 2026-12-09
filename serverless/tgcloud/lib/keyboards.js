@@ -33,30 +33,35 @@ function sanitizeMarkup(markup) {
     out.keyboard = markup.keyboard.map(function (row) {
       return (row || []).map(function (b) {
         if (typeof b === 'string') return { text: b };
-        return { text: String((b && b.text) || '•') };
+        const nb = { text: String((b && b.text) || '•') };
+        // برخی کلاینت‌ها style روی KeyboardButton را نادیده می‌گیرند؛ اگر پشتیبانی شد سبز می‌ماند
+        if (b && b.style) {
+          const st = String(b.style).toLowerCase();
+          if (st === 'primary' || st === 'success' || st === 'danger') nb.style = st;
+        }
+        return nb;
       });
     });
   }
   return out;
 }
 
-/** منوی کاربر: ارسال پیام + دکمه اطلاعات (سبز با style=success) */
-export function userStartInline() {
+/** منوی اصلی کاربر — فقط کیبورد پایین (نه زیر پیام خوش‌آمد) */
+export function userKeyboard() {
   return sanitizeMarkup({
-    inline_keyboard: [
+    keyboard: [
       [
-        { text: 'ارسال پیام', callback_data: 'user_send', style: 'success' },
-        { text: 'اطلاعات', callback_data: 'user_info', style: 'success' },
+        { text: 'ارسال پیام', style: 'success' },
+        { text: 'فال', style: 'success' },
       ],
     ],
+    resize_keyboard: true,
   });
 }
 
-export function userKeyboard() {
-  return sanitizeMarkup({
-    keyboard: [[{ text: 'ارسال پیام' }, { text: 'اطلاعات' }]],
-    resize_keyboard: true,
-  });
+/** سازگاری با کدهای قبلی — همان منوی اصلی */
+export function userStartInline() {
+  return userKeyboard();
 }
 
 export function backKeyboard() {
@@ -72,7 +77,7 @@ export function ownerKeyboard(botOn) {
     keyboard: [
       [{ text: 'پیام‌های خوانده‌نشده' }, { text: 'پیام‌های قبلی' }],
       [{ text: 'مشاهده کاربران' }, { text: 'جستجوی کاربر' }],
-      [{ text: 'تنظیم پیام اطلاعات' }],
+      [{ text: 'تنظیم پیام فال' }],
       [{ text: on ? 'خاموش کردن ربات' : 'روشن کردن ربات' }],
     ],
     resize_keyboard: true,

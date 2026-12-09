@@ -95,16 +95,8 @@ export default async function (message) {
         await api.sendMessage({
           chat_id: chatId,
           text: text.startsWith('/start') ? WELCOME_USER : 'منوی اصلی',
-          reply_markup: userStartInline(),
+          reply_markup: userKeyboard(),
         });
-        // کیبورد پایین هم برای سازگاری
-        try {
-          await api.sendMessage({
-            chat_id: chatId,
-            text: 'از دکمه زیر یا دکمه سبز استفاده کنید.',
-            reply_markup: userKeyboard(),
-          });
-        } catch (_e) {}
       }
       return;
     }
@@ -288,6 +280,50 @@ export default async function (message) {
         }
         return;
       }
+      
+      if (text === 'تنظیم پیام فال' || text === 'تنظیم پیام اطلاعات') {
+        await setState(userId, 'set_info_msg');
+        await api.sendMessage({
+          chat_id: chatId,
+          text:
+            'پیام دکمه «فال» را بفرستید.\n' +
+            'می‌تواند بولد، نقل‌قول، لینک یا ایموجی پرمیوم داشته باشد.\n' +
+            'همان قالب ذخیره و برای کاربر نمایش داده می‌شود.',
+          reply_markup: backKeyboard(),
+        });
+        return;
+      }
+
+      if (state && state.kind === 'set_info_msg') {
+        const body = message.text || message.caption || '';
+        if (!String(body).trim()) {
+          await api.sendMessage({
+            chat_id: chatId,
+            text: 'فقط پیام متنی پشتیبانی می‌شود. دوباره بفرستید یا بازگشت بزنید.',
+            reply_markup: backKeyboard(),
+          });
+          return;
+        }
+        const entities = message.entities || message.caption_entities || [];
+        try {
+          await setInfoButtonMessage(body, entities);
+          await clearState(userId);
+          await api.sendMessage({
+            chat_id: chatId,
+            text: 'پیام فال ذخیره شد. پیش‌نمایش:',
+            reply_markup: kbFor(userId, botOn),
+          });
+          await sendInfoButtonMessage(api, chatId);
+        } catch (e) {
+          await api.sendMessage({
+            chat_id: chatId,
+            text: 'ذخیره ناموفق بود. دوباره تلاش کنید.\n' + String((e && e.message) || e).slice(0, 120),
+            reply_markup: backKeyboard(),
+          });
+        }
+        return;
+      }
+
       await api.sendMessage({
         chat_id: chatId,
         text: 'از منوی مالک انتخاب کنید.',
@@ -296,76 +332,32 @@ export default async function (message) {
       return;
     }
 
-
-    if (text === 'تنظیم پیام اطلاعات') {
-      await setState(userId, 'set_info_msg');
-      await api.sendMessage({
-        chat_id: chatId,
-        text:
-          'پیام اطلاعات را بفرستید.\n' +
-          'می‌تواند بولد، نقل‌قول، لینک یا ایموجی پرمیوم داشته باشد.\n' +
-          'همان قالب ذخیره و برای کاربر نمایش داده می‌شود.',
-        reply_markup: backKeyboard(),
-      });
-      return;
-    }
-
-    if (state && state.kind === 'set_info_msg') {
-      const body = message.text || message.caption || '';
-      if (!String(body).trim()) {
-        await api.sendMessage({
-          chat_id: chatId,
-          text: 'فقط پیام متنی پشتیبانی می‌شود. دوباره بفرستید یا بازگشت بزنید.',
-          reply_markup: backKeyboard(),
-        });
-        return;
-      }
-      const entities = message.entities || message.caption_entities || [];
-      try {
-        await setInfoButtonMessage(body, entities);
-        await clearState(userId);
-        await api.sendMessage({
-          chat_id: chatId,
-          text: 'پیام اطلاعات ذخیره شد. پیش‌نمایش:',
-          reply_markup: kbFor(userId, botOn),
-        });
-        await sendInfoButtonMessage(api, chatId);
-      } catch (e) {
-        await api.sendMessage({
-          chat_id: chatId,
-          text: 'ذخیره ناموفق بود. دوباره تلاش کنید.\n' + String((e && e.message) || e).slice(0, 120),
-          reply_markup: backKeyboard(),
-        });
-      }
-      return;
-    }
-
     // —— USER ——
     if (!botOn) {
       await api.sendMessage({
         chat_id: chatId,
         text: 'ربات فعلاً خاموش است. بعداً دوباره تلاش کنید.',
-        reply_markup: userStartInline(),
+        reply_markup: userKeyboard(),
       });
       return;
     }
 
 
-    if (text === 'اطلاعات') {
+    if (text === 'فال') {
       try {
         await sendInfoButtonMessage(api, chatId);
       } catch (e) {
         await api.sendMessage({
           chat_id: chatId,
           text: 'خطا در نمایش پیام.',
-          reply_markup: userStartInline(),
+          reply_markup: userKeyboard(),
         });
       }
       try {
         await api.sendMessage({
           chat_id: chatId,
           text: 'منوی اصلی',
-          reply_markup: userStartInline(),
+          reply_markup: userKeyboard(),
         });
       } catch (_e) {}
       return;
@@ -393,7 +385,7 @@ export default async function (message) {
         await api.sendMessage({
           chat_id: chatId,
           text: 'می‌توانید دوباره ارسال کنید.',
-          reply_markup: userStartInline(),
+          reply_markup: userKeyboard(),
         });
       } catch (_e) {}
 
@@ -426,7 +418,7 @@ export default async function (message) {
     await api.sendMessage({
       chat_id: chatId,
       text: 'از دکمه ارسال پیام استفاده کنید.',
-      reply_markup: userStartInline(),
+      reply_markup: userKeyboard(),
     });
   } catch (e) {
     console.error('message handler', e);
