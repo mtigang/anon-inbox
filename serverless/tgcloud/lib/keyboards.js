@@ -40,16 +40,21 @@ function sanitizeMarkup(markup) {
   return out;
 }
 
-/** کاربر: دکمه اینلاین سبز (style=success) — رنگ دارد، بدون ایموجی */
+/** منوی کاربر: ارسال پیام + دکمه اطلاعات (سبز با style=success) */
 export function userStartInline() {
   return sanitizeMarkup({
-    inline_keyboard: [[{ text: 'ارسال پیام', callback_data: 'user_send', style: 'success' }]],
+    inline_keyboard: [
+      [
+        { text: 'ارسال پیام', callback_data: 'user_send', style: 'success' },
+        { text: 'اطلاعات', callback_data: 'user_info', style: 'success' },
+      ],
+    ],
   });
 }
 
 export function userKeyboard() {
   return sanitizeMarkup({
-    keyboard: [[{ text: 'ارسال پیام' }]],
+    keyboard: [[{ text: 'ارسال پیام' }, { text: 'اطلاعات' }]],
     resize_keyboard: true,
   });
 }
@@ -67,6 +72,7 @@ export function ownerKeyboard(botOn) {
     keyboard: [
       [{ text: 'پیام‌های خوانده‌نشده' }, { text: 'پیام‌های قبلی' }],
       [{ text: 'مشاهده کاربران' }, { text: 'جستجوی کاربر' }],
+      [{ text: 'تنظیم پیام اطلاعات' }],
       [{ text: on ? 'خاموش کردن ربات' : 'روشن کردن ربات' }],
     ],
     resize_keyboard: true,

@@ -7,6 +7,7 @@ import {
   formatUserCard,
   isBotOn,
   uidOf,
+  sendInfoButtonMessage,
 } from 'lib/dbutil';
 import {
   ownerKeyboard,
@@ -33,6 +34,28 @@ export default async function (cq) {
     const userId = Number(cq.from.id);
     const data = String(cq.data || '');
     const chatId = cq.message && cq.message.chat && cq.message.chat.id;
+
+    // کاربر عادی: پیام اطلاعات
+
+    if (data === 'user_info') {
+      await answer(cq, 'اطلاعات');
+      try {
+        await sendInfoButtonMessage(api, chatId);
+      } catch (e) {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'خطا در نمایش پیام.',
+        });
+      }
+      try {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'منوی اصلی',
+          reply_markup: userStartInline(),
+        });
+      } catch (_e) {}
+      return;
+    }
 
     // کاربر عادی: شروع ارسال
     if (data === 'user_send') {

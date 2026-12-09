@@ -261,3 +261,82 @@ export function formatUserCard(u) {
     (u.role || 'user')
   );
 }
+
+const INFO_MSG_KEY = 'info_button_message';
+
+/** ذخیره پیام اطلاعات با حفظ entities (بولد، نقل‌قول، ایموجی پرمیوم و ...) */
+export async function setInfoButtonMessage(text, entities) {
+  const payload = {
+    text: String(text || ''),
+    entities: Array.isArray(entities) ? entities.map(sanitizeEntity).filter(Boolean) : [],
+    updatedAt: Date.now(),
+  };
+  const val = JSON.stringify(payload);
+  try {
+    await db.insert(settings).values({ key: INFO_MSG_KEY, value: val }).run();
+  } catch (_e) {
+    try {
+      await db.update(settings).set({ value: val }).where(eq(settings.key, INFO_MSG_KEY)).run();
+    } catch (e2) {
+      console.error('setInfoButtonMessage', e2);
+      throw e2;
+    }
+  }
+  return payload;
+}
+
+export async function getInfoButtonMessage() {
+  try {
+    const rows =
+      (await db.select().from(settings).where(eq(settings.key, INFO_MSG_KEY)).limit(1).all()) || [];
+    if (!rows[0] || !rows[0].value) return null;
+    const parsed = JSON.parse(String(rows[0].value));
+    if (!parsed || !parsed.text) return null;
+    return {
+      text: String(parsed.text),
+      entities: Array.isArray(parsed.entities) ? parsed.entities.map(sanitizeEntity).filter(Boolean) : [],
+    };
+  } catch (_e) {
+    return null;
+  }
+}
+
+function sanitizeEntity(e) {
+  if (!e || typeof e !== 'object') return null;
+  const type = String(e.type || '');
+  const offset = Number(e.offset);
+  const length = Number(e.length);
+  if (!type || !Number.isFinite(offset) || !Number.isFinite(length) || length <= 0) return null;
+  const out = { type, offset, length };
+  if (e.url) out.url = String(e.url);
+  if (e.language) out.language = String(e.language);
+  if (e.custom_emoji_id != null) out.custom_emoji_id = String(e.custom_emoji_id);
+  // Telegram may send customEmojiId in camelCase from some SDKs
+  if (e.customEmojiId != null) out.custom_emoji_id = String(e.customEmojiId);
+  if (e.user && typeof e.user === 'object' && e.user.id != null) {
+    out.user = { id: Number(e.user.id) };
+  }
+  return out;
+}
+
+/** ارسال پیام ذخیره‌شده با همان قالب entities */
+export async function sendInfoButtonMessage(api, chatId) {
+  const msg = await getInfoButtonMessage();
+  if (!msg || !msg.text) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: 'هنوز پیامی برای این دکمه تنظیم نشده است.',
+    });
+    return false;
+  }
+  const payload = {
+    chat_id: chatId,
+    text: String(msg.text).slice(0, 4096),
+    disable_web_page_preview: true,
+  };
+  if (msg.entities && msg.entities.length) {
+    payload.entities = msg.entities;
+  }
+  await api.sendMessage(payload);
+  return true;
+}

@@ -15,6 +15,9 @@ import {
   setReplied,
   uidOf,
   nameOf,
+  setInfoButtonMessage,
+  getInfoButtonMessage,
+  sendInfoButtonMessage,
 } from 'lib/dbutil';
 import {
   userKeyboard,
@@ -293,6 +296,50 @@ export default async function (message) {
       return;
     }
 
+
+    if (text === 'تنظیم پیام اطلاعات') {
+      await setState(userId, 'set_info_msg');
+      await api.sendMessage({
+        chat_id: chatId,
+        text:
+          'پیام اطلاعات را بفرستید.\n' +
+          'می‌تواند بولد، نقل‌قول، لینک یا ایموجی پرمیوم داشته باشد.\n' +
+          'همان قالب ذخیره و برای کاربر نمایش داده می‌شود.',
+        reply_markup: backKeyboard(),
+      });
+      return;
+    }
+
+    if (state && state.kind === 'set_info_msg') {
+      const body = message.text || message.caption || '';
+      if (!String(body).trim()) {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'فقط پیام متنی پشتیبانی می‌شود. دوباره بفرستید یا بازگشت بزنید.',
+          reply_markup: backKeyboard(),
+        });
+        return;
+      }
+      const entities = message.entities || message.caption_entities || [];
+      try {
+        await setInfoButtonMessage(body, entities);
+        await clearState(userId);
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'پیام اطلاعات ذخیره شد. پیش‌نمایش:',
+          reply_markup: kbFor(userId, botOn),
+        });
+        await sendInfoButtonMessage(api, chatId);
+      } catch (e) {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'ذخیره ناموفق بود. دوباره تلاش کنید.\n' + String((e && e.message) || e).slice(0, 120),
+          reply_markup: backKeyboard(),
+        });
+      }
+      return;
+    }
+
     // —— USER ——
     if (!botOn) {
       await api.sendMessage({
@@ -300,6 +347,27 @@ export default async function (message) {
         text: 'ربات فعلاً خاموش است. بعداً دوباره تلاش کنید.',
         reply_markup: userStartInline(),
       });
+      return;
+    }
+
+
+    if (text === 'اطلاعات') {
+      try {
+        await sendInfoButtonMessage(api, chatId);
+      } catch (e) {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'خطا در نمایش پیام.',
+          reply_markup: userStartInline(),
+        });
+      }
+      try {
+        await api.sendMessage({
+          chat_id: chatId,
+          text: 'منوی اصلی',
+          reply_markup: userStartInline(),
+        });
+      } catch (_e) {}
       return;
     }
 
