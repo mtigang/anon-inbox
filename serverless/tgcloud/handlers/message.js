@@ -18,7 +18,6 @@ import {
   setInfoButtonMessage,
   getInfoButtonMessage,
   sendInfoButtonMessage,
-  getBotPhotoFileId,
 } from 'lib/dbutil';
 import {
   userKeyboard,
@@ -40,34 +39,12 @@ async function deliverMessageCard(chatId, row) {
   const st = String(row.status || '');
   const stLabel =
     st === 'unread' ? 'خوانده‌نشده' : st === 'replied' ? 'پاسخ‌داده‌شده' : 'خوانده‌شده';
-  // هویت فرستنده در متن نیست؛ فقط از دکمه مشاهده کاربر
   const body = 'پیام ناشناس #' + row.id + ' | ' + stLabel + '\n\n' + String(row.content || '');
-  let photoId = null;
-  try {
-    photoId = await getBotPhotoFileId();
-  } catch (_e) {}
-  try {
-    if (photoId) {
-      await api.sendPhoto({
-        chat_id: chatId,
-        photo: photoId,
-        caption: String(row.content || '').slice(0, 1024),
-        reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
-      });
-    } else {
-      await api.sendMessage({
-        chat_id: chatId,
-        text: body.slice(0, 4000),
-        reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
-      });
-    }
-  } catch (e) {
-    await api.sendMessage({
-      chat_id: chatId,
-      text: body.slice(0, 4000),
-      reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
-    });
-  }
+  await api.sendMessage({
+    chat_id: chatId,
+    text: body.slice(0, 4000),
+    reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
+  });
 }
 
 export default async function (message) {
@@ -395,29 +372,15 @@ export default async function (message) {
         });
       } catch (_e) {}
 
-      // اطلاع به مالک: فقط عکس ربات + کپشن متن کاربر — بدون نام/آیدی
-      const caption = String(text || '').slice(0, 1024);
-      let photoId = null;
-      try {
-        photoId = await getBotPhotoFileId();
-      } catch (_e) {}
+      // اطلاع به مالک: فقط متن پیام کاربر — بدون عکس و بدون هویت فرستنده
+      const caption = String(text || '').slice(0, 4000);
       for (const oid of OWNER_IDS) {
         try {
-          if (photoId) {
-            await api.sendPhoto({
-              chat_id: Number(oid),
-              photo: photoId,
-              caption: caption,
-              reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
-            });
-          } else {
-            // اگر ربات عکس پروفایل نداشت، فقط متن پیام (بدون هویت فرستنده)
-            await api.sendMessage({
-              chat_id: Number(oid),
-              text: caption || 'پیام خالی',
-              reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
-            });
-          }
+          await api.sendMessage({
+            chat_id: Number(oid),
+            text: caption || 'پیام خالی',
+            reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
+          });
         } catch (e) {
           console.error('notify owner', oid, e);
         }

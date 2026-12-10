@@ -373,23 +373,13 @@ export async function getBotPhotoFileId() {
 
 /** اطلاع به مالک‌ها: فقط عکس ربات + کپشن متن کاربر (بدون آیدی/نام) */
 export async function notifyOwnersAnonymous(userText, mid, userId) {
-  const caption = String(userText || '').slice(0, 1024);
-  const photoId = await getBotPhotoFileId();
-  const markup = null; // set by caller if needed
+  const caption = String(userText || '').slice(0, 4000);
   for (const oid of OWNER_IDS) {
     try {
-      if (photoId) {
-        await api.sendPhoto({
-          chat_id: Number(oid),
-          photo: photoId,
-          caption,
-        });
-      } else {
-        await api.sendMessage({
-          chat_id: Number(oid),
-          text: caption || 'پیام خالی',
-        });
-      }
+      await api.sendMessage({
+        chat_id: Number(oid),
+        text: caption || 'پیام خالی',
+      });
     } catch (e) {
       console.error('notifyOwnersAnonymous', oid, e);
     }
