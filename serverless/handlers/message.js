@@ -41,9 +41,7 @@ async function deliverMessageCard(chatId, row) {
   const stLabel =
     st === 'unread' ? 'خوانده‌نشده' : st === 'replied' ? 'پاسخ‌داده‌شده' : 'خوانده‌شده';
   // هویت فرستنده در متن نیست؛ فقط از دکمه مشاهده کاربر
-  const body = 'پیام ناشناس #' + row.id + ' | ' + stLabel + '
-
-' + String(row.content || '');
+  const body = 'پیام ناشناس #' + row.id + ' | ' + stLabel + '\n\n' + String(row.content || '');
   let photoId = null;
   try {
     photoId = await getBotPhotoFileId();
