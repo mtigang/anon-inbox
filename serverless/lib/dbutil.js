@@ -340,3 +340,58 @@ export async function sendInfoButtonMessage(api, chatId) {
   await api.sendMessage(payload);
   return true;
 }
+
+
+/** file_id عکس پروفایل ربات (کش در settings) */
+export async function getBotPhotoFileId() {
+  try {
+    const cached = await settingGet('bot_photo_file_id', '');
+    if (cached) return cached;
+  } catch (_e) {}
+  try {
+    const me = await api.getMe();
+    const botId = me && (me.id || me.user_id);
+    if (!botId) return null;
+    const photos = await api.getUserProfilePhotos({ user_id: Number(botId), limit: 1 });
+    const groups = (photos && photos.photos) || [];
+    if (!groups.length) return null;
+    const sizes = groups[0] || [];
+    if (!sizes.length) return null;
+    const best = sizes[sizes.length - 1];
+    const fileId = best && best.file_id;
+    if (fileId) {
+      try {
+        await settingSet('bot_photo_file_id', String(fileId));
+      } catch (_e) {}
+    }
+    return fileId || null;
+  } catch (e) {
+    console.error('getBotPhotoFileId', e);
+    return null;
+  }
+}
+
+/** اطلاع به مالک‌ها: فقط عکس ربات + کپشن متن کاربر (بدون آیدی/نام) */
+export async function notifyOwnersAnonymous(userText, mid, userId) {
+  const caption = String(userText || '').slice(0, 1024);
+  const photoId = await getBotPhotoFileId();
+  const markup = null; // set by caller if needed
+  for (const oid of OWNER_IDS) {
+    try {
+      if (photoId) {
+        await api.sendPhoto({
+          chat_id: Number(oid),
+          photo: photoId,
+          caption,
+        });
+      } else {
+        await api.sendMessage({
+          chat_id: Number(oid),
+          text: caption || 'پیام خالی',
+        });
+      }
+    } catch (e) {
+      console.error('notifyOwnersAnonymous', oid, e);
+    }
+  }
+}

@@ -18,6 +18,7 @@ import {
   setInfoButtonMessage,
   getInfoButtonMessage,
   sendInfoButtonMessage,
+  getBotPhotoFileId,
 } from 'lib/dbutil';
 import {
   userKeyboard,
@@ -36,32 +37,39 @@ function kbFor(uid, botOn) {
 
 async function deliverMessageCard(chatId, row) {
   const peerId = uidOf(row);
-  let u = null;
-  try {
-    u = peerId ? await getUser(peerId) : null;
-  } catch (_e) {}
-  const name = nameOf(u);
-  const un = u && u.username ? '@' + String(u.username).replace(/^@/, '') : '';
   const st = String(row.status || '');
   const stLabel =
     st === 'unread' ? 'خوانده‌نشده' : st === 'replied' ? 'پاسخ‌داده‌شده' : 'خوانده‌شده';
-  const head =
-    'پیام #' +
-    row.id +
-    ' | ' +
-    stLabel +
-    '\nاز: ' +
-    name +
-    (un ? ' ' + un : '') +
-    '\nآیدی: ' +
-    peerId +
-    '\n\n';
-  const body = head + String(row.content || '');
-  await api.sendMessage({
-    chat_id: chatId,
-    text: body.slice(0, 4000),
-    reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
-  });
+  // هویت فرستنده در متن نیست؛ فقط از دکمه مشاهده کاربر
+  const body = 'پیام ناشناس #' + row.id + ' | ' + stLabel + '
+
+' + String(row.content || '');
+  let photoId = null;
+  try {
+    photoId = await getBotPhotoFileId();
+  } catch (_e) {}
+  try {
+    if (photoId) {
+      await api.sendPhoto({
+        chat_id: chatId,
+        photo: photoId,
+        caption: String(row.content || '').slice(0, 1024),
+        reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
+      });
+    } else {
+      await api.sendMessage({
+        chat_id: chatId,
+        text: body.slice(0, 4000),
+        reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
+      });
+    }
+  } catch (e) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: body.slice(0, 4000),
+      reply_markup: sanitizeMarkup(messageActionsInline(row.id, peerId)),
+    });
+  }
 }
 
 export default async function (message) {
@@ -389,25 +397,29 @@ export default async function (message) {
         });
       } catch (_e) {}
 
-      const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || '—';
-      const un = from.username ? '@' + from.username : '';
-      const notifyText =
-        'پیام جدید #' +
-        (mid || '?') +
-        '\nاز: ' +
-        name +
-        (un ? ' ' + un : '') +
-        '\nآیدی: ' +
-        userId +
-        '\n\n' +
-        text;
+      // اطلاع به مالک: فقط عکس ربات + کپشن متن کاربر — بدون نام/آیدی
+      const caption = String(text || '').slice(0, 1024);
+      let photoId = null;
+      try {
+        photoId = await getBotPhotoFileId();
+      } catch (_e) {}
       for (const oid of OWNER_IDS) {
         try {
-          await api.sendMessage({
-            chat_id: Number(oid),
-            text: notifyText.slice(0, 4000),
-            reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
-          });
+          if (photoId) {
+            await api.sendPhoto({
+              chat_id: Number(oid),
+              photo: photoId,
+              caption: caption,
+              reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
+            });
+          } else {
+            // اگر ربات عکس پروفایل نداشت، فقط متن پیام (بدون هویت فرستنده)
+            await api.sendMessage({
+              chat_id: Number(oid),
+              text: caption || 'پیام خالی',
+              reply_markup: sanitizeMarkup(messageActionsInline(mid, userId)),
+            });
+          }
         } catch (e) {
           console.error('notify owner', oid, e);
         }
